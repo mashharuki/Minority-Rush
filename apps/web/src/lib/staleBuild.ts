@@ -76,7 +76,9 @@ const browserDeps = (): RecoveryDeps => ({
 
 /** Listens for chunk-load failures and recovers automatically. Call once at startup. */
 export function installStaleBuildRecovery(): void {
-  const recover = (): void => void recoverFromStaleBuild(browserDeps());
+  const recover = (): void => {
+    if (navigator.onLine) void recoverFromStaleBuild(browserDeps());
+  };
   window.addEventListener("vite:preloadError", (event) => {
     event.preventDefault();
     recover();

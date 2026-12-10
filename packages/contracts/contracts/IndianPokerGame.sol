@@ -73,6 +73,16 @@ contract IndianPokerGame is ZamaEthereumConfig {
         uint8 loserSeat;
     }
 
+    struct SetProgress {
+        uint256 previousHand; // last settled hand in this set, skipping void attempts
+        uint256 nextTable; // zero until both players agree
+        uint8 completedBefore;
+        bool agreedA;
+        bool agreedB;
+        bool closed;
+    }
+
+    uint8 public constant SET_HANDS = 3;
     uint64 public constant ANTE = 1;
     uint64 public constant BET = 1;
     uint64 public constant DEPOSIT = 2;
@@ -82,6 +92,7 @@ contract IndianPokerGame is ZamaEthereumConfig {
     IERC7984 public immutable chip;
     uint256 public tableCount;
     mapping(uint256 => Table) private _tables;
+    mapping(uint256 => SetProgress) private _sets;
 
     event TableCreated(uint256 indexed id, address indexed a, address opponent);
     event TableJoined(uint256 indexed id, address indexed b);
@@ -94,6 +105,11 @@ contract IndianPokerGame is ZamaEthereumConfig {
     event Settled(uint256 indexed id, uint8 winnerSeat);
     event Voided(uint256 indexed id);
 
+    event Continued(uint256 indexed id, uint256 indexed nextTable);
+
+    error NotPlayer();
+    error CannotContinue();
+    error AlreadyContinued();
     error TableFull();
     error NotOpen();
     error NotCreator();
@@ -116,35 +132,45 @@ contract IndianPokerGame is ZamaEthereumConfig {
 
     /// @notice Open a table and escrow the deposit. `opponent` reserves the seat (address(0) = anyone).
     function createTable(address opponent) external returns (uint256 id) {
-        id = ++tableCount;
-        Table storage t = _tables[id];
-        t.a = msg.sender;
-        t.opponent = opponent;
-        t.phase = Phase.Open;
-        (t.paidA, t.okA) = _pullDeposit(msg.sender);
-        emit TableCreated(id, msg.sender, opponent);
+        return _createTable(msg.sender, opponent);
     }
 
     /// @notice Take the second seat: escrow the deposit and deal both cards in this transaction.
     function joinTable(uint256 id) external {
+        _joinTable(id, msg.sender);
+    }
+
+    /// @notice Both seated players authorize the usual deposit for one more hand.
+    ///         The second agreement deals it atomically, keeping the same seats.
+    function continueSet(uint256 id) external {
         Table storage t = _tables[id];
-        if (t.phase == Phase.Betting) revert TableFull();
-        if (t.phase != Phase.Open) revert NotOpen();
-        if (msg.sender == t.a) revert SelfJoin();
-        if (t.opponent != address(0) && t.opponent != msg.sender) revert NotInvited();
+        bool isA = _checkSetPlayer(t);
+        SetProgress storage progress = _sets[id];
+        if (progress.nextTable != 0) return;
+        if (progress.closed) revert CannotContinue();
 
-        t.b = msg.sender;
-        (t.paidB, t.okB) = _pullDeposit(msg.sender);
-        FHE.makePubliclyDecryptable(t.okA);
-        FHE.makePubliclyDecryptable(t.okB);
-        _deal(t);
+        if (isA) progress.agreedA = true;
+        else progress.agreedB = true;
+        if (!(progress.agreedA && progress.agreedB)) return;
 
-        t.phase = Phase.Betting;
-        t.contribA = uint8(ANTE);
-        t.contribB = uint8(ANTE);
-        t.turn = 0;
-        t.turnDeadline = uint64(block.timestamp) + TURN_SECONDS;
-        emit TableJoined(id, msg.sender);
+        uint256 next = tableCount + 1;
+        progress.nextTable = next;
+        uint8 completed = progress.completedBefore + (t.phase == Phase.Settled ? 1 : 0);
+        if (completed < SET_HANDS) {
+            _sets[next].completedBefore = completed;
+            _sets[next].previousHand = t.phase == Phase.Settled ? id : progress.previousHand;
+        }
+        _createTable(t.a, t.b);
+        _joinTable(next, t.b);
+        emit Continued(id, next);
+    }
+
+    /// @notice Either player can close a finished hand before the next deal.
+    function closeSet(uint256 id) external {
+        _checkSetPlayer(_tables[id]);
+        SetProgress storage progress = _sets[id];
+        if (progress.nextTable != 0) revert AlreadyContinued();
+        progress.closed = true;
     }
 
     /// @notice Creator takes the table down before anyone joined; the deposit comes back.
@@ -267,6 +293,10 @@ contract IndianPokerGame is ZamaEthereumConfig {
         });
     }
 
+    function getSetProgress(uint256 id) external view returns (SetProgress memory) {
+        return _sets[id];
+    }
+
     /// @notice Handles are public; only ACL-allowed accounts can decrypt them.
     function getCardHandles(uint256 id) external view returns (euint8 cardA, euint8 cardB) {
         return (_tables[id].cardA, _tables[id].cardB);
@@ -281,6 +311,43 @@ contract IndianPokerGame is ZamaEthereumConfig {
     }
 
     // ───────────────────────── Internals ─────────────────────────
+
+    function _checkSetPlayer(Table storage t) private view returns (bool isA) {
+        if (t.phase != Phase.Settled && t.phase != Phase.Voided) revert CannotContinue();
+        isA = msg.sender == t.a;
+        if (!isA && msg.sender != t.b) revert NotPlayer();
+    }
+
+    function _createTable(address a, address opponent) private returns (uint256 id) {
+        id = ++tableCount;
+        Table storage t = _tables[id];
+        t.a = a;
+        t.opponent = opponent;
+        t.phase = Phase.Open;
+        (t.paidA, t.okA) = _pullDeposit(a);
+        emit TableCreated(id, a, opponent);
+    }
+
+    function _joinTable(uint256 id, address b) private {
+        Table storage t = _tables[id];
+        if (t.phase == Phase.Betting) revert TableFull();
+        if (t.phase != Phase.Open) revert NotOpen();
+        if (b == t.a) revert SelfJoin();
+        if (t.opponent != address(0) && t.opponent != b) revert NotInvited();
+
+        t.b = b;
+        (t.paidB, t.okB) = _pullDeposit(b);
+        FHE.makePubliclyDecryptable(t.okA);
+        FHE.makePubliclyDecryptable(t.okB);
+        _deal(t);
+
+        t.phase = Phase.Betting;
+        t.contribA = uint8(ANTE);
+        t.contribB = uint8(ANTE);
+        t.turn = 0;
+        t.turnDeadline = uint64(block.timestamp) + TURN_SECONDS;
+        emit TableJoined(id, b);
+    }
 
     /// @dev Legal moves by betting history (see `act`).
     function _isLegal(Action[] storage h, Action action) private view returns (bool) {

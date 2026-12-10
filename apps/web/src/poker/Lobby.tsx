@@ -6,18 +6,20 @@ type Props = {
   isBusy: boolean;
   error: string | null;
   canPlayBot: boolean;
+  isPractice: boolean;
   onShowBalance: () => void;
   onPlayBot: () => void;
   onCreate: () => void;
   onJoin: (id: number) => void;
 };
 
-export function LobbyScreen({ balance, openTables, isBusy, error, canPlayBot, onShowBalance, onPlayBot, onCreate, onJoin }: Props) {
+export function LobbyScreen({ balance, openTables, isBusy, error, canPlayBot, isPractice, onShowBalance, onPlayBot, onCreate, onJoin }: Props) {
   return (
     <div className="p--body">
       <div className="p--row">
         <div>
           <h2 className="p--h">Lobby</h2>
+          <p className="p--sub">Three hands. Highest total RUSH wins.</p>
           <p className="p--sub">Each hand costs 2 RUSH up front. Unused chips come back.</p>
         </div>
         {balance === null ? (
@@ -32,15 +34,16 @@ export function LobbyScreen({ balance, openTables, isBusy, error, canPlayBot, on
       <div className="p--stack">
         {canPlayBot && (
           <button className="c--btn" type="button" onClick={onPlayBot} disabled={isBusy}>
-            Play the bot
+            {isPractice ? "Start practice set" : "Play the Sepolia bot"}
           </button>
         )}
-        <button className={`c--btn${canPlayBot ? " is--secondary" : ""}`} type="button" onClick={onCreate} disabled={isBusy}>
+        {!isPractice && <button className={`c--btn${canPlayBot ? " is--secondary" : ""}`} type="button" onClick={onCreate} disabled={isBusy}>
           Create table
-        </button>
+        </button>}
       </div>
 
-      <div className="p--stack">
+      {!isPractice && <div className="p--stack">
+        <a href="?practice=1">Practice against the bot</a>
         <h3 className="p--h p--h3">Open tables</h3>
         {openTables.length === 0 ? (
           <p className="p--sub">No open tables.</p>
@@ -56,7 +59,7 @@ export function LobbyScreen({ balance, openTables, isBusy, error, canPlayBot, on
             ))}
           </ul>
         )}
-      </div>
+      </div>}
       <ErrorBox message={error} />
       <Disclaimer />
     </div>

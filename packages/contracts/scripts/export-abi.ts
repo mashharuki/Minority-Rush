@@ -9,6 +9,8 @@ async function main(): Promise<void> {
   const rushChipAbi = (await artifacts.readArtifact("RushChip")).abi;
   const pokerAbi = (await artifacts.readArtifact("IndianPokerGame")).abi;
   writeFileSync(join(outDir, "abi.json"), `${JSON.stringify({ rushChipAbi, pokerAbi })}\n`);
+  const footballAbi = (await artifacts.readArtifact("FootballGame")).abi;
+  writeFileSync(join(outDir, "football-abi.json"), `${JSON.stringify(footballAbi)}\n`);
   console.log("Wrote apps/web/src/contracts/abi.json");
 }
 

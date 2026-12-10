@@ -1,0 +1,16 @@
+.football-entry{min-height:100svh;isolation:isolate;position:relative;display:flex;align-items:center;background:#091322;color:#eff7ff;font-family:"DM Sans",system-ui,sans-serif;overflow:hidden}
+.entry-hero{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#06101efc 4%,#071521d9 32%,transparent 77%),url('/football-striker.webp') 61% center/cover}
+.entry-card{width:min(520px,100%);margin:0 clamp(22px,7vw,120px);padding:44px 0}
+.entry-clock{display:inline-flex;margin:0;background:#e4ebf2;color:#152534;padding:5px 10px;gap:9px;font:800 14px monospace;transform:skew(-7deg)}
+.entry-clock span,.entry-card em{color:#c6fc50}.entry-clock span{background:#152534;padding:0 4px}
+.entry-card h1{font:italic 900 clamp(50px,9vw,100px)/.89 Impact,"Arial Narrow",sans-serif;letter-spacing:-.06em;margin:18px 0}
+.entry-card em{font-style:inherit}
+.entry-actions{display:grid;gap:10px;margin-top:30px;max-width:330px}
+.entry-actions button{min-height:50px;border-radius:7px;border:1px solid #bdcce088;background:#102338;color:white;font-weight:800;cursor:pointer}
+.entry-actions button:first-child{background:#c6fc50;color:#112016;border-color:#c6fc50}
+.entry-actions button:focus-visible{outline:2px solid white;outline-offset:3px}
+.football .football-logout{font-size:12px;padding:7px 10px}
+@media(max-width:660px){.football-entry{align-items:end}.entry-hero{background:linear-gradient(0deg,#06101e 3%,#06101ef2 25%,#0715219c 53%,transparent 84%),url('/football-striker.webp') 58% top/cover}.entry-card{padding-bottom:max(42px,env(safe-area-inset-bottom));margin-inline:22px}.entry-actions{max-width:none}.football .matchbar{gap:8px;flex-wrap:wrap}}
+.football-pwa{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:13px;color:#e1edf7}
+.football-pwa p{margin:0}
+.football-pwa button{padding:8px 12px;background:#122238;color:#e1edf7;border:1px solid #8198ae;border-radius:6px;cursor:pointer}

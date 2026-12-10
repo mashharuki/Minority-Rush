@@ -17,5 +17,5 @@ export type TableView = {
   contribB: number;
   fundsConfirmed: boolean;
   winner: Seat | null;
-  endKind: "fold" | "showdown" | null;
+  endKind: "fold" | "showdown" | "timeout" | null;
 };

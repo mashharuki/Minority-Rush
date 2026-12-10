@@ -7,6 +7,7 @@
     flex: 1;
     overflow-y: auto;
   }
+  .p--table { gap: 12px; padding-inline: 16px; }
   .p--h {
     margin: 0;
     font-family: var(--display);
@@ -55,12 +56,13 @@
   }
 
   .p--felt {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 16px;
-    padding: 24px 16px;
+    gap: 8px;
+    padding: 12px 8px;
     border-radius: 16px;
+    text-align: center;
     background: var(--night-soft);
     color: #fff;
   }
@@ -76,8 +78,8 @@
   }
   .p--card {
     position: relative;
-    width: 96px;
-    height: 136px;
+    width: 58px;
+    height: 78px;
     perspective: 600px;
   }
   .p--cardInner {
@@ -101,21 +103,14 @@
   .p--cardBack {
     background: var(--night-soft);
     border: 1px solid var(--white-line);
-  }
-  .p--cardBack::after {
-    content: "";
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    border: 2px solid var(--moon-soft);
-    opacity: 0.6;
+    font-size: 24px;
   }
   .p--cardFront {
     transform: rotateY(180deg);
     background: var(--paper);
     color: var(--ink);
     font-family: var(--body);
-    font-size: 48px;
+    font-size: 32px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -125,8 +120,9 @@
   }
   .p--turn {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 4px;
     font-size: 14px;
   }
   .p--timer {
@@ -146,24 +142,31 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
-  .p--history {
+  .p--latest, .p--recall, .p--busy {
     margin: 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .p--busy { opacity: 0.7; }
+  .p--recall {
+    padding: 8px 10px;
+    border-inline-start: 3px solid var(--red);
+    background: var(--night-soft);
+    color: #fff;
+  }
+  .p--recap {
+    display: grid;
     gap: 8px;
-    font-size: 13px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    font-size: 14px;
   }
-  .p--history li {
-    padding: 4px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--white-line);
-  }
-  .p--busy {
-    min-height: 20px;
-    font-size: 13px;
-    opacity: 0.7;
+  .p--recap li {
+    display: grid;
+    gap: 2px;
+    padding-block: 6px;
+    border-bottom: 1px solid var(--white-line);
   }
   .p--result {
     display: flex;

@@ -29,6 +29,8 @@ const chipAbi = parseAbi([
 const gameAbi = parseAbi([
   'function createTable(address opponent)',
   'function joinTable(uint256 id)',
+  'function continueSet(uint256 id)',
+  'function closeSet(uint256 id)',
   'function cancelTable(uint256 id)',
   'function act(uint256 id, uint8 action)',
   'function claimTimeout(uint256 id)',
@@ -80,6 +82,8 @@ describe('validateUserOp', () => {
   it.each([
     ['createTable', [OTHER]],
     ['joinTable', [1n]],
+    ['continueSet', [1n]],
+    ['closeSet', [1n]],
     ['cancelTable', [1n]],
     ['act', [1n, 1]],
     ['claimTimeout', [1n]],

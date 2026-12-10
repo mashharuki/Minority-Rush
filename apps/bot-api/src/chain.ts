@@ -5,6 +5,7 @@ import { createConfig } from "@zama-fhe/sdk/viem";
 import {
   BaseError,
   ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
   createPublicClient,
   createWalletClient,
   http,
@@ -29,6 +30,8 @@ const pokerAbi = parseAbi([
   "function getFundsHandles(uint256 id) view returns (bytes32 okA, bytes32 okB)",
   "function getShowdownHandle(uint256 id) view returns (bytes32 aWins)",
   "function joinTable(uint256 id)",
+  "function getSetProgress(uint256 id) view returns ((uint256 previousHand, uint256 nextTable, uint8 completedBefore, bool agreedA, bool agreedB, bool closed) progress)",
+  "function continueSet(uint256 id)",
   "function act(uint256 id, uint8 action)",
   "function claimTimeout(uint256 id)",
   "function confirmFunds(uint256 id, bool okA, bool okB, bytes proof)",
@@ -78,7 +81,8 @@ export function createBotRuntime(config: BotConfig): BotRuntime {
 
   const write = async (functionName: string, args: unknown[]): Promise<void> => {
     const hash = await walletClient.writeContract({ address: config.poker, abi: pokerAbi, functionName, args } as never);
-    await publicClient.waitForTransactionReceipt({ hash });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`Bot transaction reverted: ${functionName}`);
   };
 
   /** A step another client already did is not an error. */
@@ -116,28 +120,58 @@ export function createBotRuntime(config: BotConfig): BotRuntime {
 
   const flag = (value: unknown): boolean => value === true || value === 1n;
 
+  const ensureOperator = async (): Promise<void> => {
+    const isOperator = await publicClient.readContract({
+      address: config.chip,
+      abi: chipAbi,
+      functionName: "isOperator",
+      args: [account.address, config.poker],
+    });
+    if (!isOperator) {
+      const until = Math.floor(Date.now() / 1000) + OPERATOR_VALIDITY_SECONDS;
+      const hash = await walletClient.writeContract({
+        address: config.chip,
+        abi: chipAbi,
+        functionName: "setOperator",
+        args: [config.poker, until],
+      });
+      await publicClient.waitForTransactionReceipt({ hash });
+    }
+  };
+
   const chain: Chain = {
     botAddress: account.address,
     readTable,
 
     async join(id) {
-      const isOperator = await publicClient.readContract({
-        address: config.chip,
-        abi: chipAbi,
-        functionName: "isOperator",
-        args: [account.address, config.poker],
-      });
-      if (!isOperator) {
-        const until = Math.floor(Date.now() / 1000) + OPERATOR_VALIDITY_SECONDS;
-        const hash = await walletClient.writeContract({
-          address: config.chip,
-          abi: chipAbi,
-          functionName: "setOperator",
-          args: [config.poker, until],
-        });
-        await publicClient.waitForTransactionReceipt({ hash });
-      }
+      await ensureOperator();
       await write("joinTable", [id]);
+    },
+
+    continuation: {
+      async isReady(id) {
+        try {
+          const progress = await publicClient.readContract({
+            address: config.poker,
+            abi: pokerAbi,
+            functionName: "getSetProgress",
+            args: [id],
+          });
+          return progress.agreedA && !progress.agreedB && !progress.closed && progress.nextTable === 0n;
+        } catch (error) {
+          // Older game contracts have no set selector.
+          if (error instanceof BaseError && error.walk((cause) =>
+            cause instanceof ContractFunctionZeroDataError ||
+            (cause instanceof ContractFunctionRevertedError && !cause.data && !cause.reason && (!cause.raw || cause.raw === "0x")))) {
+            return false;
+          }
+          throw error;
+        }
+      },
+      async accept(id) {
+        await ensureOperator();
+        await write("continueSet", [id]);
+      },
     },
 
     async act(id, action) {

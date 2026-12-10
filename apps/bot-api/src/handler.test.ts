@@ -43,6 +43,10 @@ function setup(initial: TableSnapshot, over: Partial<Deps> = {}) {
     botAddress: BOT,
     readTable: vi.fn(async () => state.table),
     join: vi.fn(async () => undefined),
+    continuation: {
+      isReady: vi.fn(async (_id: bigint) => false),
+      accept: vi.fn(async (_id: bigint) => undefined),
+    },
     act: vi.fn(async () => undefined),
     confirmFunds: vi.fn(async () => undefined),
     finalizeShowdown: vi.fn(async () => undefined),
@@ -76,6 +80,24 @@ describe("handleBotRequest", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ ok: true, action: "joined" });
     expect(chain.join).toHaveBeenCalledWith(7n);
+  });
+
+  it("should continue a finished bot table when the chain adapter sees human consent", async () => {
+    const { call, chain, decryptCard, state } = setup(table({ phase: "settled", b: BOT }));
+    expect((await call()).body).toMatchObject({ action: "none" });
+    chain.continuation.isReady.mockResolvedValue(true);
+    expect((await call()).body).toMatchObject({ action: "continued" });
+    expect(chain.continuation.accept).toHaveBeenCalledWith(7n);
+    expect(decryptCard).not.toHaveBeenCalled();
+
+    chain.continuation.accept.mockClear();
+    state.active = [{ id: 8n, creator: CREATOR }];
+    expect((await call()).body).toMatchObject({ reason: "bot_busy" });
+    expect(chain.continuation.accept).not.toHaveBeenCalled();
+
+    state.table.b = CREATOR;
+    expect((await call()).body).toMatchObject({ action: "none" });
+    expect(chain.continuation.accept).not.toHaveBeenCalled();
   });
 
   it("should act with the strategy decision when it is the bot's turn", async () => {

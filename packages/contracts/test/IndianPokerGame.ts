@@ -482,3 +482,119 @@ describe("IndianPokerGame HCU", function () {
     expect(Number(confirmHcu.globalHCU)).to.be.lt(MAX_TOTAL);
   });
 });
+
+describe("IndianPokerGame three-hand sets", function () {
+  let f: Fixture;
+
+  beforeEach(async function () {
+    if (!fhevm.isMock) this.skip();
+    f = await deployAll();
+    await fund(f, f.alice, 2);
+    await fund(f, f.bob);
+  });
+
+  async function confirm(id: bigint): Promise<void> {
+    const [a, b] = await f.game.getFundsHandles(id);
+    const proof = await fhevm.publicDecrypt([a, b]);
+    await f.game.confirmFunds(id, toBool(proof.clearValues[a as `0x${string}`]),
+      toBool(proof.clearValues[b as `0x${string}`]), proof.decryptionProof);
+  }
+
+  async function foldFirstHand(): Promise<bigint> {
+    const id = await openAndJoin(f);
+    await f.game.connect(f.alice).act(id, CHECK);
+    await f.game.connect(f.bob).act(id, BET);
+    await f.game.connect(f.alice).act(id, FOLD);
+    return id;
+  }
+
+  it("should link exactly one table for concurrent agreements and exclude a void attempt from the three-hand score", async function () {
+    const first = await foldFirstHand();
+    const a = f.game.connect(f.alice);
+    const b = f.game.connect(f.bob);
+    await expect(a.continueSet(first)).to.be.revertedWithCustomError(f.game, "CannotContinue");
+    await confirm(first);
+    await expect(f.game.connect(f.carol).continueSet(first)).to.be.revertedWithCustomError(f.game, "NotPlayer");
+
+    const agreements = await Promise.all([a.continueSet(first), b.continueSet(first)]);
+    const receipts = await Promise.all(agreements.map((tx) => tx.wait()));
+    const dealReceipt = receipts.find((receipt) => receipt?.logs.some((log) => log.topics[0] === f.game.interface.getEvent("Continued").topicHash));
+    const hcu = fhevm.computeTransactionHCU(dealReceipt!);
+    expect(Number(hcu.globalHCU)).to.be.lt(5_000_000);
+    expect(Number(hcu.maxHCUDepth)).to.be.lt(2_000_000);
+    const [fromA, fromB] = await Promise.all([a.getSetProgress(first), b.getSetProgress(first)]);
+    expect(fromA).to.deep.eq(fromB);
+    expect(fromA.nextTable).to.eq(2n);
+    await Promise.all([a.continueSet(first), b.continueSet(first)]);
+    expect(await f.game.tableCount()).to.eq(2n);
+    expect(await f.game.getOpenTables()).to.deep.eq([]);
+
+    const attempt = fromA.nextTable;
+    const [cardA, cardB] = await a.getCardHandles(attempt);
+    await expect(f.game.connect(f.carol).joinTable(attempt)).to.be.revertedWithCustomError(f.game, "TableFull");
+    const reopened = f.game.connect(f.bob);
+    const seated = await reopened.getTable(attempt);
+    expect([seated.a, seated.b]).to.deep.eq([f.alice.address, f.bob.address]);
+    expect(await reopened.getSetProgress(attempt)).to.deep.eq([first, 0n, 1n, false, false, false]);
+    expect(await fhevm.userDecryptEuint(FhevmType.euint8, cardA, f.gameAddr, f.bob)).to.be.within(1n, 13n);
+    expect(await fhevm.userDecryptEuint(FhevmType.euint8, cardB, f.gameAddr, f.alice)).to.be.within(1n, 13n);
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, cardA, f.gameAddr, f.alice)).to.be.rejected;
+
+    await confirm(attempt);
+    expect((await a.getTable(attempt)).phase).to.eq(PHASE_VOIDED);
+    expect(await balanceOf(f, f.alice)).to.eq(1n);
+    expect(await balanceOf(f, f.bob)).to.eq(21n);
+    await f.chip.mint(f.alice.address, 10);
+
+    await Promise.all([b.continueSet(attempt), a.continueSet(attempt)]);
+    const second = (await reopened.getSetProgress(attempt)).nextTable;
+    expect(await reopened.getSetProgress(second)).to.deep.eq([first, 0n, 1n, false, false, false]);
+    await confirm(second);
+    await a.act(second, BET);
+    await time.increase(46);
+    await a.claimTimeout(second);
+
+    await Promise.all([a.continueSet(second), b.continueSet(second)]);
+    const third = (await reopened.getSetProgress(second)).nextTable;
+    expect(await reopened.getSetProgress(third)).to.deep.eq([second, 0n, 2n, false, false, false]);
+    await confirm(third);
+    await a.act(third, BET);
+    await b.act(third, CALL);
+    const outcome = await a.getShowdownHandle(third);
+    const proof = await fhevm.publicDecrypt([outcome]);
+    const aWins = toBool(proof.clearValues[outcome as `0x${string}`]);
+    await expect(a.finalizeShowdown(third, !aWins, proof.decryptionProof)).to.be.reverted;
+    await b.finalizeShowdown(third, aWins, proof.decryptionProof);
+
+    const settled = await Promise.all([first, second, third].map((id) => a.getTable(id)));
+    const netA = settled.reduce((net, hand) => net + (hand.aWon ? hand.contribB : -hand.contribA), 0n);
+    expect(netA).to.eq(aWins ? 2n : -2n);
+    expect(await balanceOf(f, f.alice)).to.eq(12n + netA);
+    expect(await balanceOf(f, f.bob)).to.eq(20n - netA);
+
+    await Promise.all([b.continueSet(third), a.continueSet(third)]);
+    const reset = (await a.getSetProgress(third)).nextTable;
+    expect(await b.getSetProgress(reset)).to.deep.eq([0n, 0n, 0n, false, false, false]);
+    expect(await f.game.tableCount()).to.eq(5n);
+  });
+
+  it("should let either player leave while awaiting consent and keep cancellations out of sets", async function () {
+    const first = await foldFirstHand();
+    await confirm(first);
+    const a = f.game.connect(f.alice);
+    const b = f.game.connect(f.bob);
+    await a.continueSet(first);
+    await a.continueSet(first);
+    expect(await b.getSetProgress(first)).to.deep.eq([0n, 0n, 0n, true, false, false]);
+    expect(await balanceOf(f, f.alice)).to.eq(1n);
+    await a.closeSet(first);
+    await expect(b.continueSet(first)).to.be.revertedWithCustomError(f.game, "CannotContinue");
+    expect((await b.getSetProgress(first)).closed).to.eq(true);
+    expect(await f.game.tableCount()).to.eq(1n);
+
+    await b.createTable(ANYONE);
+    await b.cancelTable(2n);
+    await expect(b.continueSet(2n)).to.be.revertedWithCustomError(f.game, "CannotContinue");
+    expect(await b.getSetProgress(2n)).to.deep.eq([0n, 0n, 0n, false, false, false]);
+  });
+});

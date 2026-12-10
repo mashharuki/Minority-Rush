@@ -43,7 +43,7 @@ const BOT_MESSAGE: Record<string, string> = {
   bot_broke: "The bot is out of chips. Cancel this table and open a normal one.",
   bot_unreachable: "The bot is not responding. Cancel this table and open a normal one, or try again shortly.",
 };
-const REVEALED_PHASES = new Set(["betting", "ended", "settled"]);
+const REVEALED_PHASES = new Set(["betting", "ended"]);
 
 /**
  * Framework-free table logic: polls the chain, shows optimistic moves at once, decrypts the opponent's card as soon as
@@ -181,8 +181,11 @@ export function createTableController(client: PokerClient, options: ControllerOp
     // A bot problem stays on screen until the bot answers again; any other error is cleared by a good poll.
     set({ view: optimistic ?? view, error: state.botProblem ? state.error : null });
     await reveal(gen, view);
+    if (gen !== generation) return;
     await settle(gen, view);
+    if (gen !== generation) return;
     await timeoutIfDue(gen, view);
+    if (gen !== generation) return;
     await pingBot(gen, view);
   }
 
@@ -209,8 +212,9 @@ export function createTableController(client: PokerClient, options: ControllerOp
       isActing = false;
       state = EMPTY;
       listeners.forEach((l) => l());
+      const gen = generation;
       await poll();
-      if (pollMs > 0) timer = setInterval(() => void poll(), pollMs);
+      if (gen === generation && pollMs > 0) timer = setInterval(() => void poll(), pollMs);
     },
     stop,
     poll,
@@ -233,8 +237,9 @@ export function createTableController(client: PokerClient, options: ControllerOp
         isActing = false;
         if (gen === generation) set({ busy: null });
       }
+      if (gen !== generation) return;
       if (state.view) await pingBot(gen, state.view, true);
-      await poll();
+      if (gen === generation) await poll();
     },
     async claimTimeout() {
       const gen = generation;

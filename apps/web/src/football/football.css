@@ -1,0 +1,117 @@
+body:has(.football){background:#09101c;color:#eef5ff}
+.football{--lime:#d7ff48;max-width:1380px;margin:auto;padding:0 clamp(16px,4vw,64px) 48px;font-family:"DM Sans",system-ui,sans-serif}
+.matchbar,.matchgrid,.wallet,.receipt,.football .controls{display:flex}.matchbar{align-items:center;justify-content:space-between;padding:22px 0;border-bottom:1px solid #394258;margin-bottom:32px}
+.matchbar strong,.football .cover h1,.playcaption,.stage{font-family:Impact,"Arial Narrow",sans-serif;font-weight:950;font-style:italic}.matchbar strong{font-size:clamp(19px,3vw,32px);letter-spacing:-1px}.football em{color:var(--lime);font-style:inherit}.matchbar i{display:inline-block;background:var(--lime);color:#122032;transform:skew(-11deg);padding:0 .24em}.wallet{align-items:baseline;gap:5px;font-size:12px;color:#c0cbdd}.wallet b{font-size:22px;color:white}
+.matchgrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);border:1px solid #37455c;border-bottom:4px solid #456dff;box-shadow:0 15px 50px #0005}
+.arena{position:relative;isolation:isolate;overflow:hidden;min-height:460px;background:#113b8e}.poster{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04101b90,transparent 65%),url('/football-striker.webp') center/cover;transition:filter .4s,transform .5s}.arena:not(.phase-bet) .poster{filter:brightness(.28) saturate(.7);transform:scale(1.06)}
+.clock{position:absolute;top:18px;left:18px;background:#080f1ef0;color:#fff;border-left:4px solid var(--lime);padding:6px 11px;font:bold 15px monospace}
+.cover,.playcaption{position:absolute;bottom:7%;left:5%}.cover span,.cover b{display:table;background:#06132a;color:white;padding:4px 8px;font-size:13px;font-weight:800}.cover h1{margin:.1em 0;font-size:clamp(64px,7.7vw,118px);line-height:.82;letter-spacing:-.065em;text-shadow:4px 4px #0a1535}.playcaption{color:var(--lime);font-size:clamp(32px,5vw,66px);letter-spacing:-.05em}
+.console{background:#121e30;padding:clamp(22px,3vw,46px);display:flex;flex-direction:column;justify-content:center;gap:16px}.stage{color:#a5b6d7;font-size:12px;letter-spacing:.18em}.console h2{margin:0;font-size:clamp(23px,2.2vw,36px);line-height:1.25;color:white}.console p{line-height:1.7;font-size:14px;color:#d0dded}.football .controls{gap:8px}.football button{cursor:pointer;border:1px solid #536480;background:#1a2941;color:white;font-weight:800;padding:12px;transition:background .15s,transform .15s}.football button:hover:enabled{transform:translateY(-2px);border-color:var(--lime)}.football button:focus-visible{outline:3px solid white;outline-offset:3px}.football button:disabled{opacity:.4}.controls button{flex:1}.controls strong,.controls small{display:block}.controls strong{font-size:28px}.controls small,.receipt small{font-size:10px}.football button[aria-pressed=true]{background:#314795;border:2px solid #a2b5ff}.console>button,.console section button{background:var(--lime);color:#101907;font-size:16px;width:100%}.receipt{display:grid;grid-template-columns:1fr auto;gap:10px;padding:16px 0;border-block:1px solid #37465c;font-size:13px}.receipt b{text-align:right}.receipt b:first-of-type{color:var(--lime)}
+.goalframe{position:absolute;left:20%;right:20%;top:22%;height:26%;border:4px solid #e1efff;background:repeating-linear-gradient(0deg,transparent 0 11px,#b2dcff55 12px),repeating-linear-gradient(90deg,transparent 0 11px,#b2dcff55 12px)}.keeper,.matchball{position:absolute;transform:translateX(-50%);transition:left .32s,top .32s}.keeper{bottom:3%;color:#122032;background:var(--lime);border-radius:50%;padding:8px;font:bold 13px monospace}.matchball{left:80%;top:65%;font-size:36px}.phase-inside .matchball{left:50%;top:56%}.matchball.shot{top:32%;font-size:24px}.phase-result .playcaption{animation:impact .36s ease-out}@keyframes impact{from{transform:scale(1.25);opacity:0}to{transform:scale(1);opacity:1}}
+@media(max-width:760px){.football{padding-inline:12px}.matchbar{margin-bottom:14px;padding:14px 0}.matchgrid{grid-template-columns:1fr}.arena{min-height:0;aspect-ratio:1.85}.cover h1{font-size:clamp(40px,10vw,68px)}.cover span{display:none}.clock{top:8px;left:10px;font-size:12px}.console{gap:12px}.cover b{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.football *{transition:none!important;animation:none!important}}
+.football .guardian{position:absolute;bottom:-9%;height:118%;width:40%;transform:translateX(-50%);transition:left .46s cubic-bezier(.15,.8,.25,1) .15s;z-index:1}
+.guardian img{width:100%;height:100%;object-fit:contain;display:block;transform-origin:50% 75%;filter:drop-shadow(0 2px 2px #030a18) drop-shadow(0 0 5px #ff933d80)}
+.guardian.ready img{animation:guard-stance 1.35s ease-in-out infinite alternate}
+.guardian.dive img{transition:transform .43s cubic-bezier(.21,.81,.32,1) .15s}
+.guardian.lane-0 img{transform:translateY(-8%) rotate(-51deg)}.guardian.lane-2 img{transform:translateY(-8%) rotate(51deg)}.guardian.lane-1 img{transform:translateY(-14%) scale(1.13)}
+.football .matchball{z-index:2;transition:left .54s cubic-bezier(.15,.5,.26,1),top .54s ease-out,font-size .54s}
+.football .matchball.shot{filter:drop-shadow(1px 6px 4px #82eaff);transform:translateX(-50%) rotate(330deg);transition-duration:.54s;transition-property:left,top,font-size,transform}
+.phase-flight .poster{animation:pitch-push .8s ease-out}.net-hit{animation:net-impact .34s ease-out}
+@keyframes guard-stance{from{transform:translateX(-4%) scaleY(.95) rotate(-3deg)}to{transform:translateX(4%) scaleY(1.02) rotate(3deg)}}
+@keyframes pitch-push{0%{transform:scale(1.06)}45%{transform:scale(1.15)}100%{transform:scale(1.06)}}
+@keyframes net-impact{30%{transform:perspective(400px) rotateX(-7deg) scale(1.025)}70%{transform:scale(.99)}}
+.stadium-render{position:absolute;inset:0;opacity:0;pointer-events:none;background:#16354a url('/football-stadium.webp') center 55%/cover}
+.stadium-render canvas{width:100%;height:100%;display:block}
+.stadium-render[data-ready]{opacity:1}
+.arena:has(.stadium-render[data-ready]) :is(.goalframe,.matchball){visibility:hidden}
+.phase-bet .stadium-render{mask-image:linear-gradient(100deg,transparent 0%,#0002 28%,black 72%)}
+.football .matchgrid{box-shadow:0 35px 80px #0008;border-color:#354959;border-bottom-color:#b7df59}
+.football .console{background:linear-gradient(145deg,#1c2b3c,#0f1927 78%)}
+.football .playcaption{font-size:clamp(24px,4vw,54px);text-shadow:0 3px 12px #091321}
+@media(max-width:760px){.football .arena{aspect-ratio:1.55}}
+.kick-surface{position:absolute;inset:0;z-index:4;touch-action:none;cursor:crosshair;user-select:none}
+.console .kick-tip{font-size:13px;font-weight:700;color:var(--lime);margin:0}
+.football .goalframe{left:14%;right:14%;top:17%;height:31%}
+.football .arena:not(:has(.stadium-render[data-ready])).phase-flight .matchball::after{content:"";position:absolute;top:70%;left:30%;width:.4em;height:1.7em;transform-origin:top;transform:rotate(-24deg);background:linear-gradient(#afffff,#318cff80,transparent);clip-path:polygon(0 0,100% 0,40% 100%);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.football .matchball::after{display:none}}
+.football .goal-salute{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,transparent 33%,#16489c44 72%,#13266699)}
+.goal-salute::before,.goal-salute::after{content:"";position:absolute;inset:-35%;background:repeating-conic-gradient(from 13deg,transparent 0deg 11deg,#8efaff9c 11.3deg 11.8deg,transparent 12deg 19deg);mask-image:radial-gradient(ellipse,transparent 20%,black 63%);animation:goal-rays .85s ease-out both}
+.goal-salute::after{background:radial-gradient(ellipse,transparent 43%,#d0ff61 44%,transparent 46%);animation:goal-wave .67s ease-out both}
+.goal-salute i{position:absolute;top:-8%;width:7px;height:17px;background:#caff36;animation:goal-paper 1.85s ease-in var(--delay) both}
+.goal-salute i:nth-child(3n){background:#54dcff}.goal-salute i:nth-child(3n + 1){background:white;width:4px}
+.football .scored .playcaption{bottom:6%;font-size:clamp(48px,8vw,116px);line-height:.95;color:white;text-shadow:3px 3px #1754e2,6px 6px #172552,0 0 18px #52d3ff;animation:goal-title .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes goal-paper{from{opacity:0;transform:translateY(-12px)}8%{opacity:1}to{opacity:0;transform:translate(var(--drift),min(75vh,650px)) rotate(var(--spin))}}
+@keyframes goal-rays{from{opacity:1;transform:scale(.72)}to{opacity:0;transform:scale(1.22)}}
+@keyframes goal-wave{from{opacity:.95;transform:scale(.12)}to{opacity:0;transform:scale(1.55)}}
+@keyframes goal-title{from{opacity:0;transform:translateX(-24%) skewX(-20deg) scale(1.2)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.goal-salute{display:none}}
+.football .sound-switch{position:absolute;z-index:5;right:14px;top:12px;border:1px solid #ffffff55;border-radius:22px;background:#091526dc;color:white;font-size:12px;padding:10px 14px}
+.match-live .console .stage{display:none}
+.match-live .console .kick-tip b{color:#beef45}
+.match-live .console .inside-note{margin:0}
+@media(max-width:760px){
+ .football.match-live{position:fixed;inset:0;max-width:none;height:100dvh;padding:0;background:#08111d;z-index:10;display:flex;flex-direction:column}
+ .match-live .matchbar{padding:8px 16px;margin:0;min-height:40px}
+ .match-live .matchbar strong{font-size:16px}.match-live .wallet b{font-size:16px}
+ .match-live .matchgrid{flex:1;min-height:0;display:flex;flex-direction:column;border:none}
+ .match-live .arena{flex:1;aspect-ratio:auto;min-height:0}
+ .match-live .arena .clock{top:14px;left:12px}
+ .match-live .arena .playcaption{bottom:3%;font-size:20px;letter-spacing:.04em}
+ .match-live .arena.scored .playcaption{font-size:clamp(54px,17vw,96px)}
+ .match-live .console{flex:none;padding:10px 14px max(10px,env(safe-area-inset-bottom));gap:7px;border-top:1px solid #88bea744}
+ .match-live .console .kick-tip{font-size:12px;color:white;text-align:center}
+ .match-live .aim-buttons button{padding:7px;font-size:12px;background:#ffffff0d;border-color:#ffffff33;min-height:36px}
+ .match-live .console>button{border-radius:5px;padding:11px}
+ .match-live .console>button small{margin-left:8px;font-size:11px}
+ .match-live .console section p{margin:5px 0}
+}
+
+/* The match clock and controls sit on the pitch like broadcast graphics. */
+.football .clock{display:flex;gap:0;align-items:stretch;padding:0;border:0;box-shadow:0 4px 14px #07112755;transform:skew(-7deg)}
+.football .clock b,.football .clock span{padding:7px 11px;font:800 15px/1 monospace}
+.football .clock b{background:#eff5fa;color:#0b192b}.football .clock span{background:#c6fc50;color:#112016}
+.football .aim-buttons button{display:grid;place-content:center;gap:1px;border-radius:8px;background:linear-gradient(145deg,#243c4e,#0b192b);border-color:#a9d6ed55}
+.football .aim-buttons strong{font:600 23px/1 system-ui;color:#caff61}
+.football .aim-buttons small{font:700 10px/1.3 system-ui;color:#ebf3fc}
+@media(max-width:760px){
+ .football.match-live{background:#08121c}
+ .match-live .matchbar{background:#081321;color:#edf7fb;border-bottom:1px solid #92aac244;padding-inline:18px}
+ .match-live .matchgrid{position:relative;display:block;background:#091823}
+ .match-live .arena{height:100%;width:100%}
+ .match-live .arena:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#06132666,transparent 19%,transparent 64%,#061320c9 84%,#061320 100%)}
+ .match-live .console{position:absolute;bottom:0;left:0;right:0;z-index:5;pointer-events:none;display:grid;grid-template-columns:1fr 1fr;align-items:end;background:none;border:0;padding:12px 16px max(15px,env(safe-area-inset-bottom));gap:7px 12px}
+ .match-live .console button{pointer-events:auto}
+ .match-live .console .kick-tip{grid-column:1/-1;text-align:left;color:#dae5ed;font-size:12px;letter-spacing:.06em}
+ .match-live .aim-buttons{gap:5px}
+ .match-live .aim-buttons button{padding:5px;min-height:48px}
+ .match-live .console>button{display:grid;gap:1px;align-content:center;min-height:48px;padding:3px 5px;background:linear-gradient(125deg,#e5ff80,#a8ea3c);border:0;border-radius:8px;box-shadow:inset 0 1px #fff9;font-size:14px}
+ .match-live .console>button small{margin:0;font:700 10px monospace;color:#344522}
+ .match-live .console .inside-note{align-self:center;font-size:12px;color:white}
+ .match-live .arena .playcaption{bottom:110px;left:16px;color:#eff7ff;font-size:22px;text-shadow:1px 2px #08172f;z-index:2}
+ .match-live .arena.scored .playcaption,.match-live .arena.phase-result .playcaption{bottom:165px}
+ .match-live .console section{grid-column:1/-1;background:#0b1826e8;border-radius:12px;padding:12px 16px;border:1px solid #a2c4d655;display:grid;grid-template-columns:1fr auto;align-items:center}
+ .match-live .console section h2{font-size:18px}
+ .match-live .console section p:first-of-type{grid-row:2;grid-column:1/-1}
+ .match-live .console section p:nth-of-type(2){grid-column:2;grid-row:1;color:#d6ff64}
+ .match-live .console section button{grid-column:1/-1;border-radius:6px;padding:8px}
+}
+.football .shot-cutin{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;isolation:isolate;background:linear-gradient(180deg,#07162d33,#040b1c88)}
+.cutin-strip{width:100%;height:clamp(125px,32%,245px);transform:skewY(-7deg);overflow:hidden;border-block:3px solid #bcefff;box-shadow:0 4px 0 #103aed,0 -4px 0 #103aed,0 12px 45px #061128aa;animation:cutin-enter .19s cubic-bezier(.15,.78,.28,1) both}
+.cutin-eyes{height:100%;background:#112b4d url('/football-focus.webp') center 49%/cover no-repeat;animation:cutin-focus .7s ease-out both}
+.cutin-call{z-index:1;align-self:flex-end;margin:-4px 7% 0 0;display:grid;justify-items:end;gap:8px;transform:skewY(-7deg)}
+.cutin-call b{font:bold italic clamp(20px,5vw,36px)/1.3 system-ui;color:#101e27;background:#ceff51;padding:3px 14px}
+.cutin-call span{font:600 12px system-ui;background:#071425;color:white;padding:5px 9px}
+.phase-cutin .playcaption{visibility:hidden}
+@keyframes cutin-enter{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes cutin-focus{from{transform:scale(1.16)}to{transform:scale(1.015)}}
+.football .shot-pressure{position:absolute;inset:-4%;z-index:2;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 8deg at 50% 48%,transparent 0 7deg,#bdf6ffbd 7.1deg 7.42deg,transparent 7.6deg 16deg);mask-image:radial-gradient(ellipse at 50% 48%,transparent 38%,#0009 66%,black 95%);animation:shot-pressure .53s .185s ease-out both}
+@keyframes shot-pressure{0%{opacity:0;transform:scale(.91)}12%{opacity:.9}100%{opacity:0;transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){.football .shot-pressure{display:none}}
+.shot-rules{color:#d4dfec;font-size:13px}.shot-rules summary{cursor:pointer;padding:6px 0;text-underline-offset:3px;text-decoration:underline}.shot-rules p{margin:.4em 0}
+.football .shot-ledger{grid-column:1/-1;display:flex;gap:20px;margin:0 0 .65rem;padding:.45rem 0;border-block:1px solid #8094a542;color:#c8d4dd;font-size:12px}
+.shot-ledger div{display:flex;gap:.6em;align-items:baseline}.shot-ledger dd{margin:0;color:white;font-variant-numeric:tabular-nums}
+.football.match-live .console section .return-loss{color:#ffb7a7}.football.match-live .console section .return-win{color:#d7ff65}
+.football .football-mode{color:#d9fba0;text-underline-offset:3px;font-size:13px}
+.football-funds{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.football-funds button{padding:7px}

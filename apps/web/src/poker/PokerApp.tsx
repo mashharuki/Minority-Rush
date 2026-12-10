@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AppBar, Disclaimer, ErrorBox, OfflineBanner, StatusBar, UpdateBanner } from "@/components";
 import { env, isAaEnabled } from "@/lib/env";
@@ -17,18 +17,27 @@ export const APP_NAME = "Blind Bluff";
 const inviteTable = (): number | null => {
   const raw = new URLSearchParams(window.location.search).get("table");
   const n = raw === null ? NaN : Number(raw);
-  return Number.isInteger(n) && n > 0 ? n : null;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
 };
 
 /** Keeps the open table in the address bar so a reload resumes the hand instead of losing it. */
 const rememberTable = (id: number | null, isBot = false): void => {
-  const url = id === null ? window.location.pathname : `${window.location.pathname}?table=${id}${isBot ? "&bot=1" : ""}`;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("table");
+  url.searchParams.delete("bot");
+  if (id !== null) url.searchParams.set("table", String(id));
+  if (isBot) url.searchParams.set("bot", "1");
   window.history.replaceState(null, "", url);
 };
 
-export default function PokerApp() {
-  const clients = useMemo(() => ({ email: createPokerClient("email"), wallet: createPokerClient("wallet") }), []);
-  const [kind, setKind] = useState<LoginKind>(isAaEnabled ? "email" : "wallet");
+export default function PokerApp({ practice, onUsePrivy }: { practice: boolean; onUsePrivy: (enabled: boolean) => void }) {
+  const canUsePrivy = isAaEnabled && !practice;
+  const clients = useMemo(() => {
+    const wallet = createPokerClient("wallet", practice);
+    if (wallet.mode === "demo") return { wallet, email: wallet, metamask: wallet };
+    return { wallet, email: createPokerClient("email"), metamask: createPokerClient("metamask") };
+  }, [practice]);
+  const [kind, setKind] = useState<LoginKind>("wallet");
   const client = clients[kind];
   const pwa = usePwa();
   const [screen, setScreen] = useState<Screen>("login");
@@ -41,7 +50,10 @@ export default function PokerApp() {
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
+  const working = useRef(false);
   const run = useCallback(async (work: () => Promise<void>): Promise<void> => {
+    if (working.current) return;
+    working.current = true;
     setIsBusy(true);
     setError(null);
     try {
@@ -50,6 +62,7 @@ export default function PokerApp() {
       console.error("action failed", errorMessage(e));
       setError(errorMessage(e));
     } finally {
+      working.current = false;
       setIsBusy(false);
       setStep(null);
     }
@@ -59,6 +72,7 @@ export default function PokerApp() {
     run(async () => {
       setKind(next);
       const chosen = clients[next];
+      onUsePrivy(canUsePrivy && next !== "metamask");
       setAddress(await chosen.connect());
       // No separate onboarding transaction: faucet, operator approval and observer ride along with the first
       // createTable / joinTable as ONE user operation (see livePokerClient).
@@ -152,6 +166,26 @@ export default function PokerApp() {
     setScreen("lobby");
   };
 
+  const follow = useCallback((id: number) => {
+    rememberTable(id, isVsBot);
+    setTableId(id);
+    setError(null);
+  }, [isVsBot]);
+
+  const exitSet = (close: boolean) => run(async () => {
+    if (close && tableId !== null && client.closeSet) {
+      setStep("Leaving the set");
+      await client.closeSet(tableId, setStep);
+    }
+    leave();
+  });
+
+  const continueSet = () => run(async () => {
+    if (tableId === null || !client.continueSet) return;
+    setStep("Sending your agreement");
+    await client.continueSet(tableId, setStep);
+  });
+
   const cancel = () =>
     run(async () => {
       if (tableId !== null) await client.cancelTable(tableId, setStep);
@@ -168,7 +202,7 @@ export default function PokerApp() {
           <UpdateBanner hasUpdate={pwa.hasUpdate && !pwa.isOffline} isLocked={isBusy} onUpdate={() => void pwa.applyUpdate()} />
           <section className="c--screen is--active">
             <StatusBar />
-            <AppBar right={<span className="c--barNote">{address ? shortAddress : client.mode === "demo" ? "Demo mode" : "Sepolia"}</span>} />
+            <AppBar right={<span className="c--barNote">{client.mode === "demo" ? "Practice" : "Sepolia"}{address && client.mode === "live" ? ` · ${shortAddress}` : ""}</span>} />
 
             {screen === "login" && (
               <div className="p--body">
@@ -179,21 +213,27 @@ export default function PokerApp() {
                   </p>
                 </div>
                 <div className="p--stack">
-                  <button className="c--btn" type="button" onClick={() => void connect(isAaEnabled ? "email" : "wallet")} disabled={isBusy}>
-                    {client.mode === "demo" ? "Play the demo" : isAaEnabled ? "Play with email" : "Connect wallet"}
-                  </button>
-                  {isAaEnabled && (
-                    <button className="c--btn is--secondary" type="button" onClick={() => void connect("wallet")} disabled={isBusy}>
-                      Use a wallet instead
-                    </button>
+                  {client.mode === "demo" ? (
+                    <>
+                      <button className="c--btn" type="button" onClick={() => void connect("wallet")} disabled={isBusy}>Play the demo</button>
+                      <p className="p--sub">Offline practice with a built-in bot. Nothing is encrypted.</p>
+                    </>
+                  ) : (
+                    <>
+                      <button className="c--btn" type="button" onClick={() => void connect("metamask")} disabled={isBusy}>Connect MetaMask</button>
+                      <p className="p--sub">Play directly from your MetaMask address. Transactions use Sepolia ETH.</p>
+                      {canUsePrivy ? (
+                        <>
+                          <button className="c--btn is--secondary" type="button" onClick={() => void connect("email")} disabled={isBusy}>Play with email (Privy)</button>
+                          <button className="c--btn is--secondary" type="button" onClick={() => void connect("wallet")} disabled={isBusy}>Use a wallet with Privy</button>
+                          <p className="p--sub">Privy sponsors gas and uses a separate game wallet.</p>
+                        </>
+                      ) : (
+                        <button className="c--btn is--secondary" type="button" onClick={() => void connect("wallet")} disabled={isBusy}>Use another browser wallet</button>
+                      )}
+                      <a href="?practice=1">Practice against the bot</a>
+                    </>
                   )}
-                  <p className="p--sub">
-                    {client.mode === "demo"
-                      ? "Offline simulation. Nothing is encrypted in demo mode."
-                      : isAaEnabled
-                        ? "Private wallet by Privy. Gas is sponsored."
-                        : "Sepolia testnet. Cards are encrypted on-chain."}
-                  </p>
                 </div>
                 <ErrorBox message={error} />
                 <Disclaimer />
@@ -235,6 +275,7 @@ export default function PokerApp() {
                 isBusy={isBusy}
                 error={error}
                 canPlayBot={canPlayBot}
+                isPractice={client.mode === "demo"}
                 onShowBalance={() => void showBalance()}
                 onPlayBot={() => void playBot()}
                 onCreate={() => void create()}
@@ -244,11 +285,16 @@ export default function PokerApp() {
 
             {screen === "table" && tableId !== null && address !== null && (
               <TableScreen
+                key={`${address}:${tableId}`}
                 client={client}
                 id={tableId}
                 account={address}
-                onLeave={leave}
-                onRematch={() => void (isVsBot || client.mode === "demo" ? playBot() : create())}
+                onLeave={(close) => void exitSet(close)}
+                onContinue={() => void continueSet()}
+                onFollow={follow}
+                transitionBusy={isBusy}
+                transitionStep={step}
+                transitionError={error}
                 onCancel={() => void cancel()}
                 vsBot={isVsBot}
                 onNormalTable={() => void normalTable()}

@@ -1,10 +1,12 @@
-import { encodeFunctionData, type Abi, type Address, type Hex, type PublicClient } from "viem";
+import { BaseError, ContractFunctionRevertedError, ContractFunctionZeroDataError, encodeFunctionData, type Abi, type Address, type Hex, type PublicClient } from "viem";
 
 import abis from "@/contracts/abi.json";
+import { createFheSdk, type SdkLike } from "@/lib/fheSdk";
 import type { Session } from "@/lib/session";
 import { revertErrorName } from "@/lib/types";
 
 import type { BotPingResult, OnStep, PokerClient } from "./client";
+import type { SetProgress } from "./handSet";
 import type { PokerAction, Seat, TablePhase, TableView } from "./types";
 
 const pokerAbi = abis.pokerAbi as Abi;
@@ -16,14 +18,7 @@ const PHASES: (TablePhase | "none")[] = ["none", "open", "betting", "ended", "se
 /** A confirm/finalize that another client already did surfaces as one of these reverts. */
 const ALREADY_DONE = new Set(["AlreadyConfirmed", "NotEnded", "NotBetting"]);
 
-/** The slice of `ZamaSDK` this client uses (so tests can inject a fake). */
-export type SdkLike = {
-  permits: { grantPermit(contractAddresses: Address[]): Promise<unknown> };
-  decryption: {
-    decryptValues(items: { encryptedValue: Hex; contractAddress: Address }[]): Promise<Record<string, unknown>>;
-    decryptPublicValues(handles: Hex[]): Promise<{ clearValues: Record<string, unknown>; decryptionProof: Hex }>;
-  };
-};
+export type { SdkLike } from "@/lib/fheSdk";
 
 export type BotApi = {
   url: string;
@@ -65,9 +60,9 @@ function toView(id: number, info: Info, account: string): TableView {
   const phase = PHASES[info.phase] ?? "none";
   if (phase === "none") throw new Error("Unknown table");
   const ended = phase === "ended" || phase === "settled";
-  const foldEnd = ended && !info.showdown;
+  const forfeited = ended && !info.showdown;
   const winner: Seat | null =
-    phase === "settled" ? (info.aWon ? "A" : "B") : foldEnd ? (info.loserSeat === 0 ? "B" : "A") : null;
+    phase === "settled" ? (info.aWon ? "A" : "B") : forfeited ? (info.loserSeat === 0 ? "B" : "A") : null;
   return {
     id,
     phase,
@@ -81,26 +76,10 @@ function toView(id: number, info: Info, account: string): TableView {
     contribB: info.contribB,
     fundsConfirmed: info.fundsConfirmed,
     winner,
-    endKind: ended ? (info.showdown ? "showdown" : "fold") : null,
+    endKind: ended ? (info.showdown ? "showdown" : info.history.at(-1) === 3 ? "fold" : "timeout") : null,
   };
 }
 
-async function defaultCreateSdk(session: Session): Promise<SdkLike> {
-  const [{ ZamaSDK }, chains, { createConfig }, { web }, { createPublicClient, http }, { sepolia }, { env }] = await Promise.all([
-    import("@zama-fhe/sdk"),
-    import("@zama-fhe/sdk/chains"),
-    import("@zama-fhe/sdk/viem"),
-    import("@zama-fhe/sdk/web"),
-    import("viem"),
-    import("viem/chains"),
-    import("@/lib/env"),
-  ]);
-  const chain = { ...chains.sepolia, network: env.rpcUrl } as const;
-  const publicClient = createPublicClient({ chain: sepolia, transport: http(env.rpcUrl) });
-  return new ZamaSDK(
-    createConfig({ chains: [chain], publicClient, walletClient: session.ownerWalletClient, relayers: { [chain.id]: web() } }),
-  ) as unknown as SdkLike;
-}
 
 /**
  * Live Sepolia client. Who plays (injected wallet or Privy smart account) is the `Session` from `connectSession`.
@@ -110,6 +89,7 @@ export function createLivePokerClient(connectSession: () => Promise<Session>, de
   let session: Session | null = null;
   let sdk: SdkLike | null = null;
   let resolved: LiveDeps | null = null;
+  let supportsSets: boolean | undefined;
 
   const live = async (): Promise<LiveDeps> => {
     if (resolved) return resolved;
@@ -119,7 +99,7 @@ export function createLivePokerClient(connectSession: () => Promise<Session>, de
     const { sepolia } = await import("viem/chains");
     resolved = {
       publicClient: deps.publicClient ?? (createPublicClient({ chain: sepolia, transport: http(env.rpcUrl) }) as PublicClient),
-      createSdk: deps.createSdk ?? defaultCreateSdk,
+      createSdk: deps.createSdk ?? createFheSdk,
       addresses: deps.addresses ?? { chip: env.chipAddress as Address, game: env.pokerAddress as Address },
       botApi: deps.botApi ?? {
         url: env.botApiUrl,
@@ -186,6 +166,32 @@ export function createLivePokerClient(connectSession: () => Promise<Session>, de
     const { addresses } = await live();
     const info = await read<Info>(addresses.game, pokerAbi, "getTable", [BigInt(id)]);
     return toView(id, info, s.account);
+  };
+
+  const getSetProgress = async (id: number): Promise<SetProgress | null> => {
+    if (supportsSets === false) return null;
+    const { addresses } = await live();
+    try {
+      const progress = await read<Omit<SetProgress, "previousHand" | "nextTable"> & {
+        previousHand: bigint; nextTable: bigint;
+      }>(addresses.game, pokerAbi, "getSetProgress", [BigInt(id)]);
+      supportsSets = true;
+      return {
+        ...progress,
+        previousHand: progress.previousHand === 0n ? null : Number(progress.previousHand),
+        nextTable: progress.nextTable === 0n ? null : Number(progress.nextTable),
+      };
+    } catch (error) {
+      // The previous deployment has no set selector. Keep its existing single-hand entry points usable.
+      const cause = error instanceof BaseError && error.walk((e) =>
+        e instanceof ContractFunctionZeroDataError ||
+        (e instanceof ContractFunctionRevertedError && !e.data && !e.reason && (!e.raw || e.raw === "0x")));
+      if (supportsSets === undefined && cause) {
+        supportsSets = false;
+        return null;
+      }
+      throw error;
+    }
   };
 
   /** Simulate first so an already-done step is skipped; a write that loses the race counts as done. */
@@ -267,6 +273,25 @@ export function createLivePokerClient(connectSession: () => Promise<Session>, de
     },
 
     getTable,
+    getSetProgress,
+
+    async continueSet(id, onStep) {
+      try {
+        await sendGame("continueSet", [BigInt(id)], onStep, true);
+      } catch (error) {
+        // A receipt may be lost after consent is recorded or the next hand is dealt.
+        const progress = await getSetProgress(id).catch(() => null);
+        if (progress?.nextTable) return;
+        if (!progress || progress.closed) throw error;
+        const view = await getTable(id).catch(() => null);
+        const agreed = view?.mySeat === "A" ? progress.agreedA : view?.mySeat === "B" && progress.agreedB;
+        if (!agreed) throw error;
+      }
+    },
+
+    async closeSet(id, onStep) {
+      await sendGame("closeSet", [BigInt(id)], onStep);
+    },
 
     async listOpenTables() {
       const { addresses } = await live();

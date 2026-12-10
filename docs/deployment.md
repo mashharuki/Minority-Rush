@@ -136,3 +136,27 @@ start from the faucet again. Steps 1, 4 and 5 are outward-facing: do them only w
 | Bot does not move | The browser tab pings the bot: keep it open. After 45 s the player can claim the timeout |
 | `bot_busy` / `bot_broke` | The bot is at its table cap or out of ETH/chips: fund it or open a normal table |
 | `FaucetCoolingDown` | One faucet claim per 24 hours per address |
+
+## Striker Rush on Sepolia
+
+From `packages/contracts`, run `bun run deploy:football:sepolia`. The script uses
+`PRIVATE_KEY` to deploy and `PRIVATE_KEY_2` as the RUSH bankroll. Both accounts
+need Sepolia ETH. The script reuses the deployed RUSH token by default and
+writes the game and token addresses to
+`apps/web/src/contracts/football.sepolia.json`. The RUSH owner can also fund
+the bankroll using the existing testnet mint script. The bankroll must keep
+the game approved as an operator. Deployment grants a 30-day approval.
+
+Run `bun run export:abi` after changing the contract interface and rebuild the
+web app. Set `VITE_PRIVY_APP_ID` and optionally `VITE_PRIVY_CLIENT_ID`.
+Allow the web origin in the Privy dashboard and enable email and wallet login.
+The top page and `/football` require Privy authentication. Email login creates
+an embedded wallet for users without a wallet. The connected wallet needs
+Sepolia ETH for on-chain actions, including funding confirmation and settlement.
+`/football?practice=1` uses local practice after login. Reconnecting reads the last play from the chain and resumes a pending
+result. After the action window expires, refreshing the play can refund an
+idle escrow.
+
+Run `bun run smoke:football:sepolia` with a separate, funded `PRIVATE_KEY_3`
+that has no prior football play. It uses 1 test RUSH and checks the verified
+outcome and the player's balance after settlement.

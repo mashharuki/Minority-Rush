@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath, URL } from 'node:url'
 
 import react from '@vitejs/plugin-react'
@@ -17,9 +18,9 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       manifest: {
-        name: 'Blind Bluff',
-        short_name: 'Blind Bluff',
-        description: 'Heads-up poker where your card is shown to your opponent and hidden from you.',
+        name: 'Striker Rush',
+        short_name: 'Striker Rush',
+        description: 'A stoppage-time football game.',
         start_url: '/',
         scope: '/',
         display: 'standalone',
@@ -35,7 +36,16 @@ export default defineConfig({
       },
       injectManifest: {
         // The FHE wasm bundles are large; they are loaded from the network on demand, not precached.
-        globPatterns: ['**/*.{html,css,svg,png,woff2}', 'assets/index-*.js'],
+        globPatterns: ['**/*.{html,css,svg,png,woff2,webp}', 'assets/*.js'],
+        globIgnores: ['**/*wasm*', '**/*worker-*'],
+        manifestTransforms: [async (entries) => {
+          const html = await readFile(new URL('./dist/index.html', import.meta.url), 'utf8')
+          const startup = new Set([...html.matchAll(/(?:href|src)="\/([^"]+\.js)"/g)].map((match) => match[1]))
+          // Vite splits the entry's static dependencies into modulepreload links.
+          // Keep them with the shell, without precaching every optional SDK chunk.
+          return { manifest: entries.filter(({ url }) => !url.endsWith('.js') ||
+            startup.has(url) || /^assets\/(Football|Stadium|workbox-window[.]prod[.]es5)-/.test(url)) }
+        }],
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
       },
     }),

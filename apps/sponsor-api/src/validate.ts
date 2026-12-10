@@ -40,6 +40,8 @@ const CHIP_SELECTORS = new Set<Hex>([
 const GAME_SELECTORS = new Set<Hex>([
   sel('createTable(address)'),
   sel('joinTable(uint256)'),
+  sel('continueSet(uint256)'),
+  sel('closeSet(uint256)'),
   sel('cancelTable(uint256)'),
   sel('act(uint256,uint8)'),
   sel('claimTimeout(uint256)'),

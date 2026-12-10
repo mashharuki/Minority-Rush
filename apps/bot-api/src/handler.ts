@@ -26,6 +26,10 @@ export type Chain = {
   botAddress: string;
   readTable(id: bigint): Promise<TableSnapshot>;
   join(id: bigint): Promise<void>;
+  continuation?: {
+    isReady(id: bigint): Promise<boolean>;
+    accept(id: bigint): Promise<void>;
+  };
   act(id: bigint, action: PokerAction): Promise<void>;
   confirmFunds(id: bigint): Promise<void>;
   finalizeShowdown(id: bigint): Promise<void>;
@@ -124,6 +128,13 @@ async function advance(table: TableSnapshot, deps: Deps, headers: Record<string,
     if (refusal) return fail(503, refusal, headers);
     await chain.join(id);
     return done("joined", phase, headers);
+  }
+  if ((phase === "settled" || phase === "voided") && table.b && same(table.b, chain.botAddress)) {
+    if (!chain.continuation || !(await chain.continuation.isReady(id))) return done("none", phase, headers);
+    const refusal = await refusalForNewTable(table, deps);
+    if (refusal) return fail(503, refusal, headers);
+    await chain.continuation.accept(id);
+    return done("continued", phase, headers);
   }
   if (phase !== "betting" && phase !== "ended") return done("none", phase, headers);
   if (!table.b || !same(table.b, chain.botAddress)) return fail(403, "not_bot_table", headers);

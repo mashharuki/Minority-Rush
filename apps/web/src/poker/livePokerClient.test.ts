@@ -1,4 +1,4 @@
-import { BaseError, ContractFunctionRevertedError, encodeErrorResult, encodeFunctionData, type Abi, type Address, type Hex } from "viem";
+import { BaseError, ContractFunctionRevertedError, ContractFunctionZeroDataError, encodeErrorResult, encodeFunctionData, type Abi, type Address, type Hex } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import abis from "@/contracts/abi.json";
@@ -25,10 +25,11 @@ const info = (o: Partial<Info> = {}): Info => ({
   fundsConfirmed: false, aWon: false, showdown: false, loserSeat: 0, ...o,
 });
 
-function setup(opts: { table?: Info; lastFaucetAt?: bigint; isOperator?: boolean; simulate?: () => Promise<unknown> } = {}) {
+function setup(opts: { table?: Info; lastFaucetAt?: bigint; isOperator?: boolean; simulate?: () => Promise<unknown>; readProgress?: () => unknown } = {}) {
   let table = opts.table ?? info();
   const reads: Record<string, unknown> = {
     getTable: () => table,
+    getSetProgress: opts.readProgress,
     getCardHandles: () => [H_A, H_B],
     getFundsHandles: () => [H_A, H_B],
     getShowdownHandle: () => H_A,
@@ -124,6 +125,37 @@ describe("livePokerClient settlement races", () => {
     expect(calls[0]?.data).toBe(
       encodeFunctionData({ abi: pokerAbi, functionName: "finalizeShowdown", args: [1n, true, "0x1234"] }),
     );
+  });
+});
+
+describe("livePokerClient sets", () => {
+  it("should follow a published table if an agreement transaction's receipt was lost", async () => {
+    const progress = { nextTable: 0n, previousHand: 1n, completedBefore: 1, agreedA: true, agreedB: false, closed: false };
+    const { client, send } = setup({ lastFaucetAt: 1n, isOperator: true, readProgress: () => progress });
+    await client.connect();
+    expect(await client.getSetProgress!(2)).toMatchObject({ previousHand: 1, nextTable: null });
+    send.mockImplementationOnce(async () => {
+      progress.nextTable = 3n;
+      progress.agreedB = true;
+      throw new Error("No receipt");
+    });
+    await expect(client.continueSet!(2, noop)).resolves.toBeUndefined();
+    expect(send.mock.calls[0]?.[0][0]?.data).toBe(encodeFunctionData({ abi: pokerAbi, functionName: "continueSet", args: [2n] }));
+    expect(await client.getSetProgress!(2)).toMatchObject({ nextTable: 3, agreedA: true, agreedB: true });
+  });
+
+  it("should read older tables without sets and distinguish a timeout from a fold", async () => {
+    const { client, setTable, publicClient } = setup({
+      table: info({ phase: 4, history: [0, 1], fundsConfirmed: true }),
+      readProgress: () => { throw new ContractFunctionZeroDataError({ functionName: "getSetProgress" }); },
+    });
+    await client.connect();
+    expect(await client.getSetProgress!(1)).toBeNull();
+    expect(await client.getSetProgress!(1)).toBeNull();
+    expect(publicClient.readContract).toHaveBeenCalledTimes(1);
+    expect((await client.getTable(1)).endKind).toBe("timeout");
+    setTable(info({ phase: 4, history: [0, 1, 3], fundsConfirmed: true }));
+    expect((await client.getTable(1)).endKind).toBe("fold");
   });
 });
 

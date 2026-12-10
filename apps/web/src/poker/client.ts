@@ -1,5 +1,6 @@
 import type { OnStep } from "@/lib/types";
 
+import type { SetProgress } from "./handSet";
 import type { PokerAction, TableView } from "./types";
 
 export type { OnStep };
@@ -20,6 +21,10 @@ export interface PokerClient {
   act(id: number, action: PokerAction, onStep: OnStep): Promise<void>;
   claimTimeout(id: number, onStep: OnStep): Promise<void>;
   getTable(id: number): Promise<TableView>;
+  /** Null for deployments that only support single hands. */
+  getSetProgress?(id: number): Promise<SetProgress | null>;
+  continueSet?(id: number, onStep: OnStep): Promise<void>;
+  closeSet?(id: number, onStep: OnStep): Promise<void>;
   listOpenTables(): Promise<number[]>;
   /** The OPPONENT's card (1..13). The caller's own card is never requested. */
   revealOpponentCard(id: number): Promise<number>;

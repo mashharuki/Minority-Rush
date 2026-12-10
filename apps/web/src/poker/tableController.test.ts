@@ -38,7 +38,7 @@ function fake(initial: TableView, chainNowMs = 1_000_000) {
     revealOpponentCard: vi.fn(async () => 9),
     settleIfReady: vi.fn(async () => undefined),
     chainNowMs: vi.fn(async () => state.now),
-  } satisfies Record<Exclude<keyof PokerClient, "botPing">, unknown>;
+  } satisfies Record<keyof Required<Omit<PokerClient, "botPing" | "getSetProgress" | "continueSet" | "closeSet">>, unknown>;
   return { client: client as unknown as PokerClient, spies: client, state };
 }
 
